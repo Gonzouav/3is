@@ -78,6 +78,7 @@
     app.innerHTML = `
       <h1>Fiches de révision</h1>
       <p class="meta">Cours de 3iS Paris classés par matière. Cochez « Acquis » sur une fiche pour suivre votre avancement.</p>
+      <p class="meta">Merci à Arthur Simon pour ses fiches.</p>
       <label class="cherche">Rechercher dans tous les cours<input type="search" id="q"></label>
       <div id="res"></div>
       <div id="cats">${CATEGORIES.map(k => `
