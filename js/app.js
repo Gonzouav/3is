@@ -71,19 +71,34 @@
   const nbFiches = c => c.fiches.filter(f => f.html).length;
   const nbAcquis = c => Object.keys(acquis[c.id] || {}).length;
 
-  const ligne = c => `<li><div><a href="#${c.id}">${esc(c.titre)}</a>
-    <span class="meta">${nbFiches(c)} fiches, ${nbAcquis(c)} acquises</span></div></li>`;
+  const pct = c => nbFiches(c) ? Math.round(100 * nbAcquis(c) / nbFiches(c)) : 0;
+  const ligne = c => `<li><div><a href="#${c.id}">${c.partiel ? `<mark>${esc(c.titre)}</mark>` : esc(c.titre)}</a>
+    <span class="meta">${nbFiches(c)} fiches, ${nbAcquis(c)} acquises</span><span class="barre" aria-hidden="true"><i style="width:${pct(c)}%"></i></span></div></li>`;
+
+  const partiel = () => `
+    <section class="partiel">
+      <h2>Au programme du partiel</h2>
+      <p class="meta">Neuf matières. Les cours surlignés sont ceux à travailler en priorité.</p>
+      <div class="sujets">${SUJETS.map(s => `
+        <div class="sujet"><h3><mark>${esc(s)}</mark></h3>
+          <ul>${cours.filter(c => c.partiel === s).map(c => `<li><a href="#${c.id}">${esc(c.titre)}</a></li>`).join('')}</ul></div>`).join('')}
+      </div>
+    </section>`;
 
   function vueAccueil() {
     app.innerHTML = `
-      <h1>Fiches de révision</h1>
-      <p class="meta">Cours de 3iS Paris classés par matière. Cochez « Acquis » sur une fiche pour suivre votre avancement.</p>
-      <p class="meta">Merci à Arthur Simon pour ses fiches.</p>
-      <label class="cherche">Rechercher dans tous les cours<input type="search" id="q"></label>
-      <div id="res"></div>
-      <div id="cats">${CATEGORIES.map(k => `
-        <section class="matiere"><h2>${esc(k.titre)}</h2>
-          <ul class="liste">${cours.filter(c => c.cat === k.id).map(ligne).join('')}</ul></section>`).join('')}</div>`;
+      <section class="hero"><div class="page">
+        <h1>Fiches de <mark>révision</mark></h1>
+        <p class="chapo">Cours de 3iS Paris classés par matière. Cochez « Acquis » sur une fiche pour suivre votre avancement.</p>
+        <p class="meta">Merci à Arthur Simon pour ses fiches.</p>
+        <label class="cherche">Rechercher dans tous les cours<input type="search" id="q"></label>
+      </div></section>
+      <div class="page">
+        <div id="res"></div>
+        <div id="cats">${partiel()}${CATEGORIES.map(k => `
+          <section class="matiere k-${k.id}"><h2>${esc(k.titre)}</h2>
+            <ul class="liste">${cours.filter(c => c.cat === k.id).map(ligne).join('')}</ul></section>`).join('')}</div>
+      </div>`;
   }
 
   const ficheHtml = (c, f) => {
@@ -103,12 +118,13 @@
     const a = acquis[c.id] || {};
     const ouvert = matchMedia('(min-width:801px)').matches ? ' open' : '';
     app.innerHTML = `
-      <p class="nav"><a href="#">Toutes les matières</a></p>
+      <div class="page k-${c.cat}"><p class="nav"><a href="#">Toutes les matières</a></p>
       <div class="cols">
         <details class="sommaire"${ouvert}><summary>Sommaire</summary>
           <ul>${c.fiches.map(f => `<li class="n${Math.min(f.niveau, 2)}${a[f.id] ? ' ok' : ''}" data-s="${f.id}"><a href="#" data-f="${f.id}">${esc(f.titre)}</a></li>`).join('')}</ul>
         </details>
         <article>
+          ${c.partiel ? `<p class="badge"><mark>Au partiel</mark> ${esc(c.partiel)}</p>` : ''}
           <h1>${esc(c.titre)}</h1>
           <span class="meta">${esc(k.titre)}</span>
           <span class="meta" id="prog"></span>
@@ -119,8 +135,21 @@
           ${c.fiches.map(f => ficheHtml(c, f)).join('')}
           <nav class="suite">${lien(liste[i - 1], 'Précédent')}${lien(liste[i + 1], 'Suivant')}</nav>
         </article>
-      </div>`;
+      </div></div>`;
     majProg(c);
+    suivre();
+  }
+
+  let io;
+  function suivre() {
+    if (io) io.disconnect();
+    io = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      document.querySelectorAll('.sommaire li.on').forEach(l => l.classList.remove('on'));
+      const li = $(`[data-s="${e.target.id.slice(1)}"]`);
+      if (li) li.classList.add('on');
+    }), { rootMargin: '0px 0px -70% 0px' });
+    document.querySelectorAll('.fiche').forEach(f => io.observe(f));
   }
 
   function majProg(c) {
